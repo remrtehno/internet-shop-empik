@@ -98,8 +98,8 @@ export function BulkUpdateDialog({ target, onClose }: BulkUpdateDialogProps) {
               renderOption={({ key, ...props }, a) => (
                 <li key={key} {...props}>
                   <Box>
-                    {a.name}
-                    <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                    {a.name}{' '}
+                    <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.5 }}>
                       {TYPE_LABELS[a.type]}
                       {a.multiValued ? ', multiple values' : ''}
                     </Typography>

@@ -6,7 +6,7 @@ import { DictionaryValueAutocomplete } from '../../dictionary/DictionaryValueAut
 import type { DictionaryValue } from '../../dictionary/types';
 import { useNotify } from '../../../shared/components/SnackbarProvider';
 import { asDictionaryValues } from '../formValue';
-import type { AttributeFieldProps } from './types';
+import { fieldId, type AttributeFieldProps } from './types';
 
 export function DictionaryAttributeField({ definition, value, onChange, onBlur, required, error, helperText }: AttributeFieldProps) {
   const notify = useNotify();
@@ -31,6 +31,7 @@ export function DictionaryAttributeField({ definition, value, onChange, onBlur, 
   return (
     <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
       <DictionaryValueAutocomplete
+        id={fieldId(definition)}
         dictionaryId={definition.dictionaryId}
         multiple={definition.multiValued}
         value={selected}

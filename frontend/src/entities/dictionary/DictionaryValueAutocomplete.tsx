@@ -7,6 +7,7 @@ import type { DictionaryValue } from './types';
 export const DICTIONARY_SEARCH_DEBOUNCE_MS = 300;
 
 interface DictionaryValueAutocompleteProps {
+  id?: string;
   dictionaryId: number;
   multiple: boolean;
   /** Selected values with labels; single-valued fields use at most one element. */
@@ -27,6 +28,7 @@ interface DictionaryValueAutocompleteProps {
  * (or when keyboard highlight reaches the last option). Never loads the whole dictionary.
  */
 export function DictionaryValueAutocomplete({
+  id,
   dictionaryId,
   multiple,
   value,
@@ -82,6 +84,7 @@ export function DictionaryValueAutocomplete({
   );
 
   const common = {
+    id,
     open,
     onOpen: () => setOpen(true),
     onClose: () => setOpen(false),
