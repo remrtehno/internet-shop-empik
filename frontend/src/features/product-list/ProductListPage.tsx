@@ -1,10 +1,11 @@
 import { Alert, Box, Button, LinearProgress, Paper, Stack, TablePagination, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useProducts } from '../../entities/product/api';
 import { ErrorState } from '../../shared/components/ErrorState';
 import { formatCount } from '../../shared/utils/format';
+import { BulkUpdateDialog } from '../bulk-update/BulkUpdateDialog';
 import { filtersOf, hasActiveFilters, PAGE_SIZE_OPTIONS, useProductListUrlState } from './listUrlState';
 import { ProductFilters } from './ProductFilters';
 import { ProductTable } from './ProductTable';
@@ -16,6 +17,7 @@ export function ProductListPage() {
   const filters = useMemo(() => filtersOf(params), [params]);
   const products = useProducts(params);
   const selection = useProductSelection(filters);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const data = products.data;
   const rows = data?.items;
@@ -50,6 +52,7 @@ export function ProductListPage() {
           selection={selection}
           pageRows={rows ?? []}
           totalElements={data?.totalElements ?? 0}
+          onBulkUpdate={() => setBulkOpen(true)}
         />
         <Box sx={{ height: 4 }}>{products.isFetching && rows ? <LinearProgress aria-label="Refreshing products" /> : null}</Box>
 
@@ -85,6 +88,8 @@ export function ProductListPage() {
           </>
         )}
       </Paper>
+
+      {bulkOpen && selection.target ? <BulkUpdateDialog target={selection.target} onClose={() => setBulkOpen(false)} /> : null}
     </Stack>
   );
 }

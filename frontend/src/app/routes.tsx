@@ -3,6 +3,7 @@ import { AppLayout } from './AppLayout';
 import { NotFoundPage } from '../shared/components/NotFoundPage';
 import { ProductListPage } from '../features/product-list/ProductListPage';
 import { ProductEditorPage } from '../features/product-editor/ProductEditorPage';
+import { BulkJobPage } from '../features/bulk-update/BulkJobPage';
 
 export const routes: RouteObject[] = [
   {
@@ -12,6 +13,7 @@ export const routes: RouteObject[] = [
       { path: 'products', element: <ProductListPage /> },
       { path: 'products/new', element: <ProductEditorPage /> },
       { path: 'products/:id', element: <ProductEditorPage /> },
+      { path: 'bulk-jobs/:id', element: <BulkJobPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

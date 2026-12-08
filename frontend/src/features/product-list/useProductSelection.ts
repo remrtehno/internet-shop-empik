@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import type { ProductFilters, ProductListItem } from '../../entities/product/types';
+import type { BulkTarget } from '../bulk-update/api';
 import { filterKey } from './listUrlState';
-
-/** What a bulk operation will target: explicit ids, or every product matching a filter snapshot. */
-export type BulkTarget =
-  | { mode: 'IDS'; productIds: number[] }
-  | { mode: 'FILTER'; filters: ProductFilters; totalCount: number };
 
 interface SelectionState {
   /** Filter set the selection belongs to; a different filter set invalidates the selection. */

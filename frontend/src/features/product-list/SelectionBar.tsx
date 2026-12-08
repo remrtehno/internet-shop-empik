@@ -1,4 +1,5 @@
 import { Box, Button, Typography } from '@mui/material';
+import EditAttributesOutlined from '@mui/icons-material/EditAttributesOutlined';
 import type { ProductListItem } from '../../entities/product/types';
 import { formatCount, pluralize } from '../../shared/utils/format';
 import type { ProductSelection } from './useProductSelection';
@@ -7,9 +8,10 @@ interface SelectionBarProps {
   selection: ProductSelection;
   pageRows: ProductListItem[];
   totalElements: number;
+  onBulkUpdate: () => void;
 }
 
-export function SelectionBar({ selection, pageRows, totalElements }: SelectionBarProps) {
+export function SelectionBar({ selection, pageRows, totalElements, onBulkUpdate }: SelectionBarProps) {
   const pageSelected = selection.isPageSelected(pageRows);
   const canSelectAllMatching = pageSelected && !selection.allMatching && totalElements > pageRows.length;
 
@@ -49,9 +51,14 @@ export function SelectionBar({ selection, pageRows, totalElements }: SelectionBa
 
       <Box sx={{ flex: 1 }} />
       {selection.count > 0 ? (
-        <Button size="small" onClick={selection.clear}>
-          Clear selection
-        </Button>
+        <>
+          <Button size="small" onClick={selection.clear}>
+            Clear selection
+          </Button>
+          <Button size="small" variant="contained" startIcon={<EditAttributesOutlined />} onClick={onBulkUpdate}>
+            Bulk update
+          </Button>
+        </>
       ) : null}
     </Box>
   );
