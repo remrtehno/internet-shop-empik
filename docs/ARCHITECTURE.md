@@ -117,7 +117,7 @@ Base path `/api`. JSON everywhere. Timestamps are ISO-8601 UTC strings
   "instance": "/api/products/15",
   "code": "VALIDATION_FAILED",
   "errors": [
-    { "field": "attributes[3]", "attributeId": 3, "code": "REQUIRED_ATTRIBUTE_MISSING", "message": "Attribute 'Author' is required for ACTIVE products" },
+    { "field": "attributes", "attributeId": 3, "code": "REQUIRED_ATTRIBUTE_MISSING", "message": "Attribute 'Author' is required for ACTIVE products" },
     { "field": "ean", "attributeId": null, "code": "INVALID_EAN", "message": "EAN must contain 8-14 digits with a valid check digit" }
   ]
 }
@@ -133,10 +133,11 @@ Base path `/api`. JSON everywhere. Timestamps are ISO-8601 UTC strings
 
 Field error codes inside `errors[]`: `REQUIRED`, `INVALID_EAN`, `INVALID_LENGTH`,
 `REQUIRED_ATTRIBUTE_MISSING`, `ATTRIBUTE_NOT_APPLICABLE`, `INVALID_ATTRIBUTE_VALUE`,
-`TOO_MANY_VALUES`, `INVALID_DICTIONARY_VALUE`, `DUPLICATE_ATTRIBUTE`, `UNKNOWN_ATTRIBUTE`.
-`field` uses the request path (`name`, `ean`, `categoryId`, `status`, `version`,
-`attributes[<index>]`, `values`); `attributeId` is set for attribute-related errors so
-the editor can attach the message to the dynamic field.
+`TOO_MANY_VALUES`, `INVALID_DICTIONARY_VALUE`, `DUPLICATE_ATTRIBUTE`, `UNKNOWN_CATEGORY`.
+`field` names the request property (`name`, `ean`, `categoryId`, `status`, `version`,
+`attributes`, `values`, `selection`); for attribute-related errors `field` is
+`attributes` and `attributeId` identifies the attribute so the editor can attach the
+message to the dynamic field.
 
 `VERSION_CONFLICT` responses additionally contain `"currentVersion": <number>` when known.
 `DICTIONARY_VALUE_ALREADY_EXISTS` responses contain
