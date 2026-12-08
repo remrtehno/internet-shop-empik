@@ -1,0 +1,32 @@
+# Build output
+target/
+build/
+dist/
+out/
+
+# Dependencies
+node_modules/
+
+# Frontend test artifacts
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/blob-report/
+frontend/playwright/.cache/
+
+# Maven wrapper binary (downloaded on demand by mvnw)
+backend/.mvn/wrapper/maven-wrapper.jar
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
