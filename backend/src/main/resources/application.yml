@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: catalog-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/catalog}
+    username: ${DB_USER:catalog}
+    password: ${DB_PASSWORD:catalog}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_updates: true
+  flyway:
+    enabled: true
+  jackson:
+    deserialization:
+      use-big-decimal-for-floats: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+catalog:
+  bulk:
+    # Disable to process jobs manually (tests) or to run a dedicated generator process.
+    worker-enabled: ${BULK_WORKER_ENABLED:true}
+    batch-size: 250
+    poll-interval: 1s
+  generator:
+    # Seeds the catalog on startup. "if-empty" never touches an existing catalog;
+    # "reset" truncates all catalog tables first and must be requested explicitly.
+    enabled: ${GENERATOR_ENABLED:false}
+    profile: ${GENERATOR_PROFILE:small}
+    mode: ${GENERATOR_MODE:if-empty}
+    seed: ${GENERATOR_SEED:20261208}
+    exit-after-run: ${GENERATOR_EXIT:false}
+
+logging:
+  level:
+    com.catalog: INFO
