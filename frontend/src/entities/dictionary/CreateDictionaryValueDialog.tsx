@@ -31,8 +31,10 @@ export function CreateDictionaryValueDialog({ dictionaryId, attributeName, initi
     create.mutate(value, {
       onSuccess: (created) => onResolved(created, false),
       onError: (error) => {
-        if (isApiError(error, 'DICTIONARY_VALUE_ALREADY_EXISTS') && error.existingValue) {
-          onResolved(error.existingValue, true);
+        if (isApiError(error, 'DICTIONARY_VALUE_ALREADY_EXISTS')) {
+          // A concurrent insert can be reported without the existing value; then the user picks it from search.
+          if (error.existingValue) onResolved(error.existingValue, true);
+          else setFieldError('This value already exists. Close this dialog and search for it.');
         } else if (isApiError(error, 'VALIDATION_FAILED')) {
           setFieldError(error.errors[0]?.message ?? error.detail);
         }

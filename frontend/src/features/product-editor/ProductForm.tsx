@@ -30,7 +30,7 @@ import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { ErrorState } from '../../shared/components/ErrorState';
 import { useNotify } from '../../shared/components/SnackbarProvider';
 import { useUnsavedChangesGuard } from '../../shared/hooks/useUnsavedChangesGuard';
-import { isValidEan } from '../../shared/utils/ean';
+import { EAN_RULE_MESSAGE, isValidEan } from '../../shared/utils/ean';
 import { formatDateTime } from '../../shared/utils/format';
 import { ConflictDialog } from './ConflictDialog';
 import { DynamicAttributeForm } from './DynamicAttributeForm';
@@ -214,7 +214,7 @@ export function ProductForm({ product, onReload }: ProductFormProps) {
               control={control}
               rules={{
                 validate: (v) =>
-                  v.trim() === '' ? 'EAN is required' : isValidEan(v.trim()) || 'EAN must contain 8–14 digits with a valid check digit',
+                  v.trim() === '' ? 'EAN is required' : isValidEan(v.trim()) || EAN_RULE_MESSAGE,
               }}
               render={({ field, fieldState }) => (
                 <TextField
@@ -222,7 +222,7 @@ export function ProductForm({ product, onReload }: ProductFormProps) {
                   label="EAN"
                   required
                   error={Boolean(fieldState.error)}
-                  helperText={fieldState.error?.message ?? '8–14 digits (GTIN), leading zeros are kept'}
+                  helperText={fieldState.error?.message ?? 'GTIN with 8, 12, 13 or 14 digits; leading zeros are kept'}
                   fullWidth
                   slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 14 } }}
                 />

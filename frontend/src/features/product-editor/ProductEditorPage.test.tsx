@@ -220,7 +220,7 @@ describe('ProductEditorPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'EAN' }), '1234567');
     await user.click(screen.getByRole('button', { name: 'Create product' }));
 
-    expect(await screen.findByText('EAN must contain 8–14 digits with a valid check digit')).toBeInTheDocument();
+    expect(await screen.findByText('EAN must be 8, 12, 13 or 14 digits with a valid check digit')).toBeInTheDocument();
     expect(screen.getByText('Category is required')).toBeInTheDocument();
     expect(api.requestsTo('POST', '/api/products')).toHaveLength(0);
   });

@@ -11,6 +11,8 @@ describe('EAN validation', () => {
   it('rejects wrong check digits, wrong lengths and non-digits', () => {
     expect(isValidEan('9780140439077')).toBe(false);
     expect(isValidEan('1234567')).toBe(false);
+    // 9–11 digits are not GTIN lengths, even with a matching check digit.
+    expect(isValidEan('1234567895')).toBe(false);
     expect(isValidEan('123456789012345')).toBe(false);
     expect(isValidEan('97801404390a6')).toBe(false);
   });
