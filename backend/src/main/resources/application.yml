@@ -47,7 +47,7 @@ catalog:
     # Disable to process jobs manually (tests) or to run a dedicated generator process.
     worker-enabled: ${BULK_WORKER_ENABLED:true}
     batch-size: 250
-    poll-interval: 1s
+    poll-interval-ms: 1000
   generator:
     # Seeds the catalog on startup. "if-empty" never touches an existing catalog;
     # "reset" truncates all catalog tables first and must be requested explicitly.
