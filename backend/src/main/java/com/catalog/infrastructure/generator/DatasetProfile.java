@@ -8,7 +8,7 @@ package com.catalog.infrastructure.generator;
  */
 public enum DatasetProfile {
     SMALL(5_000, 120, 120, 50_000, 0.75),
-    FULL(200_000, 500, 300, 50_000, 0.75);
+    FULL(200_000, 500, 300, 50_000, 0.87);
 
     final int products;
     final int categories;

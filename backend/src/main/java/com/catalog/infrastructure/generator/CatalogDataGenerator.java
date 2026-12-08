@@ -323,6 +323,9 @@ public class CatalogDataGenerator {
                 if (selected.size() >= profile.attributes) {
                     break outer;
                 }
+                if (base.name().toLowerCase(Locale.ROOT).contains(qualifier.toLowerCase(Locale.ROOT))) {
+                    continue;
+                }
                 String name = qualifier + " " + base.name().toLowerCase(Locale.ROOT);
                 selected.add(new Template(name, base.type(), base.multi(), base.dictionary(), base.min(), base.max(),
                         base.scale()));
@@ -384,23 +387,37 @@ public class CatalogDataGenerator {
     // ------------------------------------------------------------------ categories
 
     private List<Cat> buildCategoryTree(DatasetProfile profile, Random random) {
+        int rootCount = NamePools.ROOTS.size();
         List<Cat> all = new ArrayList<>();
-        List<Cat> expandable = new ArrayList<>();
+        List<List<Cat>> expandable = new ArrayList<>();
         long id = 1;
-        for (int r = 0; r < NamePools.ROOTS.size(); r++) {
+        for (int r = 0; r < rootCount; r++) {
             Cat root = new Cat(id++, NamePools.ROOTS.get(r).name(), null, r);
             all.add(root);
-            expandable.add(root);
+            expandable.add(new ArrayList<>(List.of(root)));
         }
         // Guarantee one path with the maximum depth (6 levels) so deep hierarchies are always exercised.
         Cat deepest = all.getFirst();
         while (deepest.depth < MAX_DEPTH && all.size() < profile.categories) {
-            deepest = addChild(deepest, id++, all, expandable);
+            deepest = addChild(deepest, id++, all, expandable.get(deepest.root));
         }
+        for (int r = 0; r < rootCount; r++) {
+            while (all.get(r).children.size() < 3 && all.size() < profile.categories) {
+                addChild(all.get(r), id++, all, expandable.get(r));
+            }
+        }
+        // Roots get uneven shares of the tree; inside a root, a uniform choice among expandable nodes yields a
+        // random recursive tree with uneven fan-out and varied depth.
+        double[] rootWeights = zipfWeights(rootCount, 0.7);
+        List<Integer> rootOrder = new ArrayList<>();
+        for (int r = 0; r < rootCount; r++) {
+            rootOrder.add(r);
+        }
+        Collections.shuffle(rootOrder, random);
         while (all.size() < profile.categories) {
-            // Uniform choice among expandable nodes yields a random recursive tree: uneven fan-out, varied depth.
-            Cat parent = expandable.get(random.nextInt(expandable.size()));
-            addChild(parent, id++, all, expandable);
+            List<Cat> candidates = expandable.get(rootOrder.get(sample(rootWeights, random)));
+            Cat parent = candidates.get(random.nextInt(candidates.size()));
+            addChild(parent, id++, all, candidates);
         }
         return all;
     }
@@ -634,11 +651,14 @@ public class CatalogDataGenerator {
                 + (10 + random.nextInt(990));
     }
 
-    /** Unique, valid EANs: an EAN-8 for every 50th product, EAN-13 otherwise (bijective payload mapping). */
+    /**
+     * Unique, valid EANs: an EAN-8 for every 50th product, EAN-13 otherwise. Multiplying by a constant coprime to 10
+     * is a bijection modulo 10^n, so payloads never collide while still spreading over all prefixes.
+     */
     static String ean(long i) {
         String payload = i % 50 == 0
-                ? String.format("%07d", ((i / 50) * 7 + 3) % 10_000_000L)
-                : String.format("%012d", (i * 7919L + 13) % 1_000_000_000_000L);
+                ? String.format("%07d", ((i / 50) * 3_141_593L) % 10_000_000L)
+                : String.format("%012d", (i * 618_033_988_749L) % 1_000_000_000_000L);
         return payload + checkDigit(payload);
     }
 
