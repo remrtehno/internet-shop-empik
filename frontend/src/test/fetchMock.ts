@@ -61,6 +61,15 @@ export function createFetchMock() {
 
 export type FetchMock = ReturnType<typeof createFetchMock>;
 
+/** Responder with an explicit status; plain objects passed to get/post/put are always 200 bodies. */
+export function reply(status: number, body?: unknown): Responder {
+  return () => ({ status, body });
+}
+
+export function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}): Responder {
+  return reply(status, { type: 'about:blank', title: detail, status, code, detail, ...extra });
+}
+
 function json(status: number, body: unknown): Response {
   const contentType = status >= 400 ? 'application/problem+json' : 'application/json';
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': contentType } });
