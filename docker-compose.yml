@@ -25,7 +25,8 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-catalog}
       DB_USER: ${POSTGRES_USER:-catalog}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-catalog}
-      # Seeds the small demo dataset on first start only (no-op when products exist).
+      # Seeds the small demo dataset on first start only (no-op once the catalog has data).
+      # Readiness turns UP only after seeding finishes. Full dataset: scripts/generate-data.sh full
       GENERATOR_ENABLED: ${GENERATOR_ENABLED:-true}
       GENERATOR_PROFILE: ${GENERATOR_PROFILE:-small}
       GENERATOR_MODE: if-empty
