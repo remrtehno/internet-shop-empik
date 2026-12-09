@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,6 +46,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.info("Optimistic lock conflict: {}", ex.getMessage());
         return problem(HttpStatus.CONFLICT, "VERSION_CONFLICT", "Conflict",
                 "The product was modified by someone else. Reload to see the latest state.");
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handlePessimisticLock(PessimisticLockingFailureException ex) {
+        log.warn("Lock conflict: {}", ex.getMessage());
+        return problem(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "Conflict",
+                "The data was being modified concurrently. Please retry.");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

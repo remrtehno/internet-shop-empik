@@ -139,6 +139,49 @@ class ProductConcurrencyIntegrationTest extends IntegrationTest {
                 String.class, id)).isEqualTo("from B");
     }
 
+    @Test
+    void manualUpdateQueuedBehindABulkBatchLockGetsAConflictWithTheCurrentVersion() throws Exception {
+        long id = commands.create(new ProductRequest("Locking", catalog.ean(), category, ProductStatus.DRAFT, null,
+                List.of(new AttributeValuesRequest(title, List.of("keep")),
+                        new AttributeValuesRequest(subtitle, List.of("remove me"))))).id();
+        String ean = jdbc.queryForObject("SELECT ean FROM product WHERE id = ?", String.class, id);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        List<Future<Throwable>> manual = new ArrayList<>();
+
+        // Same order as BulkBatchProcessor: lock the product row, then rewrite its value rows, then bump the version.
+        transactionTemplate.executeWithoutResult(status -> {
+            jdbc.queryForObject("SELECT id FROM product WHERE id = ? FOR UPDATE", Long.class, id);
+            manual.add(pool.submit(() -> {
+                try {
+                    commands.update(id, request("Locking", ean, ProductStatus.DRAFT, 0L, "keep"));
+                    return null;
+                } catch (Throwable t) {
+                    return t;
+                }
+            }));
+            sleep(500);
+            jdbc.update("DELETE FROM product_attribute_value WHERE product_id = ?", id);
+            jdbc.update("UPDATE product SET version = version + 1 WHERE id = ? AND version = 0", id);
+        });
+
+        assertThat(manual.getFirst().get(30, TimeUnit.SECONDS)).isInstanceOfSatisfying(ApiException.class,
+                e -> {
+                    assertThat(e.code()).isEqualTo("VERSION_CONFLICT");
+                    assertThat(e.properties()).containsEntry("currentVersion", 1L);
+                });
+        pool.shutdown();
+        assertThat(version(id)).isEqualTo(1);
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static void await(CountDownLatch latch) {
         try {
             latch.await(10, TimeUnit.SECONDS);

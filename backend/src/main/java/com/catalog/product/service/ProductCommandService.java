@@ -35,9 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
  * Transactional write operations for single products. The complete resulting state is validated by
  * {@link ProductValidator} before anything is flushed; a failure rolls back the whole operation.
  *
- * <p>Concurrency protocol (identical in spirit to the bulk path): the client's {@code version} must equal the
- * current version, and the flush issues a version-guarded {@code UPDATE ... WHERE version = ?}, so a concurrent
- * writer that committed in between makes this transaction fail with 409 instead of overwriting.
+ * <p>Concurrency protocol (identical in spirit to the bulk path): the product row is locked first, the client's
+ * {@code version} must equal the current version, and the flush issues a version-guarded
+ * {@code UPDATE ... WHERE version = ?} as a second line of defense, so a concurrent writer makes this request fail
+ * with 409 instead of overwriting.
  */
 @Service
 public class ProductCommandService {
@@ -77,7 +78,7 @@ public class ProductCommandService {
 
     @Transactional
     public ProductDetailsResponse update(long id, ProductRequest request) {
-        ProductEntity product = products.findWithValuesById(id)
+        ProductEntity product = products.findByIdForUpdate(id)
                 .orElseThrow(() -> ApiException.notFound("PRODUCT_NOT_FOUND", "Product " + id + " does not exist"));
         if (request.version() == null) {
             throw ApiException.validation(List.of(FieldViolation.of("version", ViolationCodes.REQUIRED,
