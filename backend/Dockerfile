@@ -1,12 +1,12 @@
-# syntax=docker/dockerfile:1
-
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+# Separate layer: dependencies are only re-downloaded when pom.xml changes. No BuildKit cache mounts, so the image
+# also builds with the classic builder.
+RUN ./mvnw -B -q dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
+RUN ./mvnw -B -q -DskipTests package \
     && cp target/catalog-backend-*.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-alpine
