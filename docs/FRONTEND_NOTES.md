@@ -98,21 +98,21 @@ reuses them.
 
 ## Deviations from / additions to the contract
 
-* **EAN length**: the contract says "8–14 digits"; the backend `EanValidator` accepts only GTIN lengths 8, 12, 13
-  and 14. The client check mirrors the backend.
+* **EAN length**: the first version of the contract said "8–14 digits"; the backend `EanValidator` accepts only
+  GTIN lengths 8, 12, 13 and 14. The contract was corrected and the client check mirrors the backend.
 * `DICTIONARY_VALUE_ALREADY_EXISTS` always carries `existingValue` (`{id, value}`), including for concurrent creates
   (`DictionaryService.create` uses `INSERT ... ON CONFLICT DO NOTHING` and then loads the existing row). The dialog
   still handles a 409 without it defensively by asking the user to pick the value from search.
 * Multivalued BOOLEAN attributes are rejected by the schema (`ck_attribute_boolean_single_valued`); the boolean field
   edits a single value.
 
-## Verification status (at the time of writing)
+## Verification status
 
 * `npm run build`, `npm test` (Vitest) and `npx playwright test --list` were run and pass.
 * `docker build -t catalog-frontend ./frontend` succeeds; the container reports `healthy`, serves SPA routes, gzips
   assets, and proxies `/api/...` with the prefix and query string to a stub `backend:8080` on a user-defined network.
-* The Playwright suite has **not yet been run against the real backend** (it was not running). It was executed
-  in Chromium against a throwaway in-memory mock of the contract (not committed), where all six scenarios passed;
-  that proves the selectors and UI flows, not backend behaviour.
+* The Playwright suite was first developed against a throwaway in-memory mock of the contract (not committed).
+  Afterwards all six scenarios were run against the real `docker compose` stack with the generated small dataset
+  (`npx playwright test`, Chromium): 6 passed.
 * `npm audit` reports advisories in Vitest 3.2's dev-only dependencies (`@vitest/mocker`, `tinypool`), fixed only
   in Vitest 5. Vitest 3.2 was the requested version; nothing from it ships in the production bundle.

@@ -28,7 +28,7 @@ flowchart LR
 | `product` | Product write model (JPA + `@Version`), `ProductValidator` (core invariant), list/read queries (JdbcTemplate), shared product filter SQL. |
 | `bulk` | Asynchronous database-backed bulk attribute updates (`bulk_job`, `bulk_job_item`), bounded worker. |
 | `common` | Error model (ProblemDetail + error codes), pagination primitives, small shared utilities. |
-| `infrastructure` | Data generator, Jackson/Web configuration, scheduling configuration. |
+| `infrastructure` | Data generator (`infrastructure.generator`), clock and scheduling configuration. |
 
 Dependency direction: `product` → `category`, `attribute`, `dictionary`; `bulk` →
 `product` (validator, filter SQL, write repository). `common` is used by all modules and
@@ -36,9 +36,9 @@ depends on none.
 
 ### Read/write separation (without CQRS)
 
-* **Writes** of single products go through JPA entities (`Product`,
-  `ProductAttributeValue`) with `@Version` optimistic locking inside
-  `@Transactional` service methods.
+* **Writes** of single products go through JPA entities (`ProductEntity`,
+  `ProductAttributeValueEntity`) with `@Version` optimistic locking inside
+  `@Transactional` service methods (`ProductCommandService`).
 * **Complex reads** (product list with filters, completeness, category paths, recursive
   CTEs, dictionary search) use `NamedParameterJdbcTemplate` with SQL projections.
 * **Batch writes** (bulk jobs, data generator) use JDBC batching / PostgreSQL `COPY` /
@@ -72,8 +72,9 @@ erDiagram
 Key constraints (see `backend/src/main/resources/db/migration`):
 
 * `attribute`: `CHECK ((type = 'DICTIONARY') = (dictionary_id IS NOT NULL))`.
-* `dictionary_value.normalized_value` is a **generated column** `lower(btrim(value))`,
-  unique per dictionary → `Penguin`, `penguin`, ` Penguin ` collide in the database.
+* `dictionary_value.value` is stored trimmed (`CHECK (value = btrim(value, ...))`; the service trims input) and
+  `normalized_value` is a **generated column** `lower(value)`, unique per dictionary → `Penguin`, `penguin`,
+  ` Penguin ` collide in the database.
 * `product_attribute_value`: `CHECK (num_nonnulls(text_value, number_value,
   boolean_value, dictionary_value_id) = 1)` and blank text rejected by a CHECK.
 * `product.ean` unique, stored as text: 8, 12, 13 or 14 digits (EAN-8, UPC-A, EAN-13, GTIN-14) with a valid GS1 check digit.
@@ -336,6 +337,6 @@ polling) · React Hook Form (editor) · local state (selection, dialogs).
 ## 7. Deployment
 
 `docker compose up --build` starts `postgres` (healthcheck `pg_isready`), `backend`
-(depends on healthy postgres; healthcheck on `/actuator/health`; on first start seeds the
-*small* dataset if the catalog is empty) and `frontend` (nginx, depends on healthy
+(depends on healthy postgres; healthcheck on `/actuator/health/readiness`, which turns UP only
+after the startup seeding finished; on first start seeds the *small* dataset if the catalog is empty) and `frontend` (nginx, depends on healthy
 backend). URLs: frontend <http://localhost:3080>, backend <http://localhost:8080/api>.
