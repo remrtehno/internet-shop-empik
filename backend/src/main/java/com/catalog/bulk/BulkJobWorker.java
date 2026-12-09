@@ -3,8 +3,7 @@ package com.catalog.bulk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -13,11 +12,13 @@ import org.springframework.stereotype.Component;
  * sequentially. Jobs are durable rows, not in-memory tasks; see {@link BulkJobRunner} for resume semantics.
  *
  * <p>Restart recovery assumes a single backend instance: jobs found RUNNING at startup were interrupted by the
- * previous process and are re-queued. Multiple instances would need a lease/heartbeat column instead.
+ * previous process and are re-queued. Multiple instances would need a lease/heartbeat column instead. Recovery runs
+ * once all singletons exist, before the context is refreshed and therefore before the first scheduled poll, so it can
+ * never re-queue a job this process is already running.
  */
 @Component
 @ConditionalOnProperty(name = "catalog.bulk.worker-enabled", havingValue = "true", matchIfMissing = true)
-public class BulkJobWorker {
+public class BulkJobWorker implements SmartInitializingSingleton {
 
     private static final Logger log = LoggerFactory.getLogger(BulkJobWorker.class);
 
@@ -29,8 +30,8 @@ public class BulkJobWorker {
         this.jobs = jobs;
     }
 
-    @EventListener(ApplicationReadyEvent.class)
-    public void recoverInterruptedJobs() {
+    @Override
+    public void afterSingletonsInstantiated() {
         int requeued = jobs.requeueRunningJobs();
         if (requeued > 0) {
             log.warn("Re-queued {} bulk job(s) interrupted by a previous shutdown", requeued);
