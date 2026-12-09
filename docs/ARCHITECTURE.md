@@ -114,12 +114,12 @@ Base path `/api`. JSON everywhere. Timestamps are ISO-8601 UTC strings
   "type": "about:blank",
   "title": "Validation failed",
   "status": 422,
-  "detail": "Product cannot be ACTIVE: 2 required attributes are missing",
+  "detail": "2 validation problems",
   "instance": "/api/products/15",
   "code": "VALIDATION_FAILED",
   "errors": [
-    { "field": "attributes", "attributeId": 3, "code": "REQUIRED_ATTRIBUTE_MISSING", "message": "Attribute 'Author' is required for ACTIVE products" },
-    { "field": "ean", "attributeId": null, "code": "INVALID_EAN", "message": "EAN must have 8, 12, 13 or 14 digits with a valid check digit" }
+    { "field": "attributes", "attributeId": 3, "code": "REQUIRED_ATTRIBUTE_MISSING", "message": "'Author' is required for ACTIVE products" },
+    { "field": "ean", "attributeId": null, "code": "INVALID_EAN", "message": "EAN must have 8, 12, 13 or 14 digits and a valid check digit" }
   ]
 }
 ```
@@ -128,7 +128,7 @@ Base path `/api`. JSON everywhere. Timestamps are ISO-8601 UTC strings
 |---|---|
 | 400 | `MALFORMED_REQUEST`, `INVALID_PARAMETER` (bad query params, unknown sort field, bad JSON) |
 | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `DICTIONARY_NOT_FOUND`, `ATTRIBUTE_NOT_FOUND`, `BULK_JOB_NOT_FOUND`, `NOT_FOUND` |
-| 409 | `VERSION_CONFLICT`, `EAN_ALREADY_EXISTS`, `DICTIONARY_VALUE_ALREADY_EXISTS` |
+| 409 | `VERSION_CONFLICT`, `EAN_ALREADY_EXISTS`, `DICTIONARY_VALUE_ALREADY_EXISTS`, `CONCURRENT_MODIFICATION` (lock timeout or deadlock; retry), `DATA_INTEGRITY_VIOLATION` (unmapped constraint) |
 | 422 | `VALIDATION_FAILED` (with `errors[]`) |
 | 500 | `INTERNAL_ERROR` (never contains SQL or stack traces) |
 
@@ -299,7 +299,7 @@ results. `outcome` optional: `UPDATED`, `SKIPPED`, `FAILED`, `CONFLICT`, `PENDIN
 ```json
 { "items": [ { "productId": 1002, "productName": "...", "ean": "...",
                "status": "SKIPPED", "errorCode": "ATTRIBUTE_NOT_APPLICABLE",
-               "message": "Attribute 'Publisher' does not apply to category 'Toys / Puzzles'" } ],
+               "message": "'Publisher' does not apply to the product's category" } ],
   "page": 0, "size": 50, "totalElements": 50, "totalPages": 1 }
 ```
 
@@ -311,7 +311,7 @@ Item error codes: `PRODUCT_NOT_FOUND` (FAILED), `VERSION_CONFLICT` (CONFLICT),
 
 | Operation | Boundary | Concurrency control |
 |---|---|---|
-| Create / update product | One `@Transactional` service call (`ProductCommandService`) | Explicit client-version check + JPA `@Version` guarded `UPDATE ... WHERE version = ?`; parent row always updated (`updated_at`) so attribute-only changes bump the version. |
+| Create / update product | One `@Transactional` service call (`ProductCommandService`) | Update locks the product row first (`FOR UPDATE`, same order as bulk), explicit client-version check + JPA `@Version` guarded `UPDATE ... WHERE version = ?`; parent row always updated (`updated_at`) so attribute-only changes bump the version. |
 | Create dictionary value | Single statement `INSERT ... ON CONFLICT DO NOTHING` | Unique constraint `(dictionary_id, normalized_value)`. |
 | Create bulk job | One transaction: insert job + `INSERT INTO bulk_job_item SELECT ...` snapshot | — |
 | Process bulk batch (≤ 250 products) | One `TransactionTemplate` transaction per batch, product rows locked `FOR UPDATE` in id order; items + job counters updated in the same transaction | Expected version from snapshot; guarded `UPDATE product ... WHERE version = expected`. If a batch fails unexpectedly it is retried product-by-product (one transaction each) to isolate the failure. |

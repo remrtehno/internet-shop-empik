@@ -11,11 +11,14 @@ may silently overwrite another one ("lost update"), including writes that change
 
 * `product.version` is the single concurrency token, exposed in the API. `PUT /api/products/{id}` must carry the
   version the client loaded.
-* Manual writes (`ProductCommandService.update`): explicit check `request.version == current version` (fast 409),
-  then JPA `@Version` performs `UPDATE product ... SET version = version + 1 WHERE id = ? AND version = ?` on flush.
+* Manual writes (`ProductCommandService.update`): the product row is loaded with `SELECT ... FOR UPDATE`
+  (`ProductRepository.findByIdForUpdate`, the same lock order as bulk batches: product row before value rows), then
+  explicit check `request.version == current version` (409 with `currentVersion`), then JPA `@Version` performs
+  `UPDATE product ... SET version = version + 1 WHERE id = ? AND version = ?` on flush as a second line of defense.
   `ProductEntity.applyChanges` always sets a strictly increasing `updated_at`, so the product row is dirty even when
   only child value rows change, and the version is always incremented. The service flushes inside the transaction,
-  so a concurrent commit surfaces as `ObjectOptimisticLockingFailureException`, mapped to 409 `VERSION_CONFLICT`.
+  so any concurrent commit that slipped through surfaces as `ObjectOptimisticLockingFailureException`, mapped to 409
+  `VERSION_CONFLICT`.
 * Bulk writes (`BulkBatchProcessor`): rows are locked `SELECT ... FOR UPDATE` in id order, compared with the version
   captured at job creation, and updated with the same guarded `UPDATE ... WHERE version = expected`
   (`ProductValueJdbcRepository.bumpVersions`).
@@ -26,7 +29,9 @@ may silently overwrite another one ("lost update"), including writes that change
   not possible over HTTP anyway.
 * One token for both paths means a bulk job never overwrites a manual edit made after the job was created (reported
   as CONFLICT), and a manual save based on a version older than a bulk update gets 409.
-* The short `FOR UPDATE` inside a bulk batch is pessimistic, but only for the duration of one batch transaction.
+* The short `FOR UPDATE` locks are pessimistic, but only for one request or one batch transaction, never across user
+  think time. A manual save that arrives during a bulk batch waits for that batch (milliseconds) and then gets a clean
+  409 with the version the batch committed.
 
 Verified by `ProductConcurrencyIntegrationTest` (two real threads with the same version: exactly one wins; a stale
 writer that already passed the version check is stopped by the guarded UPDATE) and
