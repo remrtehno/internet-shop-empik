@@ -23,8 +23,10 @@ export function useProduct(id: number | null) {
     queryKey: productKeys.detail(id ?? 0),
     queryFn: ({ signal }) => apiGet<ProductDetails>(`/products/${id}`, undefined, signal),
     enabled: id !== null,
-    // The editor resets the form only when this data changes, so avoid background refetches mid-edit.
+    // The editor resets the form only when this data changes, so avoid background refetches mid-edit, but always
+    // refetch when the editor opens: bulk jobs and other users change products without touching this cache.
     refetchOnWindowFocus: false,
+    refetchOnMount: 'always',
     staleTime: Infinity,
   });
 }

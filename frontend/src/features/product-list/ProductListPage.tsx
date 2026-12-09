@@ -21,6 +21,7 @@ export function ProductListPage() {
 
   const data = products.data;
   const rows = data?.items;
+  const showingPreviousQuery = products.isPlaceholderData;
   const filtered = hasActiveFilters(filters);
 
   return (
@@ -50,8 +51,8 @@ export function ProductListPage() {
       <Paper sx={{ overflow: 'hidden' }}>
         <SelectionBar
           selection={selection}
-          pageRows={rows ?? []}
-          totalElements={data?.totalElements ?? 0}
+          pageRows={showingPreviousQuery ? [] : (rows ?? [])}
+          totalElements={showingPreviousQuery ? 0 : (data?.totalElements ?? 0)}
           onBulkUpdate={() => setBulkOpen(true)}
         />
         <Box sx={{ height: 4 }}>{products.isFetching && rows ? <LinearProgress aria-label="Refreshing products" /> : null}</Box>
@@ -67,7 +68,7 @@ export function ProductListPage() {
                 <ErrorState error={products.error} title="Products could not be refreshed" onRetry={() => void products.refetch()} />
               </Box>
             ) : null}
-            <ProductTable rows={rows} loadingRows={Math.min(params.size, 10)} sort={params.sort} onSortChange={setSort} selection={selection} />
+            <ProductTable rows={rows} loadingRows={Math.min(params.size, 10)} sort={params.sort} onSortChange={setSort} selection={selection} selectionDisabled={showingPreviousQuery} />
             {rows && rows.length === 0 ? (
               <EmptyState
                 pageOutOfRange={data !== undefined && data.totalElements > 0}

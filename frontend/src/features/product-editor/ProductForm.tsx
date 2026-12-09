@@ -114,18 +114,20 @@ export function ProductForm({ product, onReload }: ProductFormProps) {
 
   const requestCategoryChange = async (next: number | null) => {
     const request = ++categoryRequest.current;
-    let nextDefinitions: CategoryAttribute[] = [];
-    if (next !== null) {
-      try {
-        nextDefinitions = await queryClient.fetchQuery(categoryAttributesQuery(next));
-      } catch (error) {
-        notify(`Attributes of the selected category could not be loaded: ${errorMessage(error)}`, 'error');
-        return;
-      }
+    const definitionsOf = (id: number | null): Promise<CategoryAttribute[]> =>
+      id === null ? Promise.resolve([]) : queryClient.fetchQuery(categoryAttributesQuery(id));
+    let currentDefinitions: CategoryAttribute[];
+    let nextDefinitions: CategoryAttribute[];
+    try {
+      // The current definitions may not have loaded yet; comparing against an empty list would skip the confirmation.
+      [currentDefinitions, nextDefinitions] = await Promise.all([definitionsOf(getValues('categoryId')), definitionsOf(next)]);
+    } catch (error) {
+      notify(`Category attributes could not be loaded: ${errorMessage(error)}`, 'error');
+      return;
     }
     // A newer selection was made while this one was loading.
     if (request !== categoryRequest.current) return;
-    const discarded = discardedOnCategoryChange(definitions, nextDefinitions, getValues('attributes'));
+    const discarded = discardedOnCategoryChange(currentDefinitions, nextDefinitions, getValues('attributes'));
     if (discarded.length > 0) setPendingCategory({ categoryId: next, discarded });
     else applyCategory(next, []);
   };

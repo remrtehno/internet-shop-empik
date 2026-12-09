@@ -71,7 +71,7 @@ export function CreateDictionaryValueDialog({ dictionaryId, attributeName, initi
             helperText={fieldError ?? ' '}
             autoFocus
             fullWidth
-            slotProps={{ htmlInput: { maxLength: 255 } }}
+            slotProps={{ htmlInput: { maxLength: 500 } }}
           />
         </DialogContent>
         <DialogActions>

@@ -27,6 +27,8 @@ interface ProductTableProps {
   sort: ProductSort;
   onSortChange: (sort: ProductSort) => void;
   selection: ProductSelection;
+  /** Rows still belong to the previous query while the new one loads; selecting them would target the wrong products. */
+  selectionDisabled?: boolean;
 }
 
 type SortField = 'name' | 'updatedAt';
@@ -49,7 +51,7 @@ function SortableHeader({ field, label, sort, onSortChange }: { field: SortField
   );
 }
 
-export function ProductTable({ rows, loadingRows, sort, onSortChange, selection }: ProductTableProps) {
+export function ProductTable({ rows, loadingRows, sort, onSortChange, selection, selectionDisabled = false }: ProductTableProps) {
   const pageRows = rows ?? [];
   return (
     <TableContainer>
@@ -60,7 +62,7 @@ export function ProductTable({ rows, loadingRows, sort, onSortChange, selection 
               <Checkbox
                 checked={selection.isPageSelected(pageRows)}
                 indeterminate={selection.isPagePartiallySelected(pageRows)}
-                disabled={pageRows.length === 0}
+                disabled={pageRows.length === 0 || selectionDisabled}
                 onChange={() => selection.togglePage(pageRows)}
                 slotProps={{ input: { 'aria-label': 'Select all products on this page' } }}
               />
@@ -94,7 +96,7 @@ export function ProductTable({ rows, loadingRows, sort, onSortChange, selection 
                     <TableCell padding="checkbox">
                       <Checkbox
                         checked={selected}
-                        disabled={selection.allMatching}
+                        disabled={selection.allMatching || selectionDisabled}
                         onChange={() => selection.toggle(product.id)}
                         slotProps={{ input: { 'aria-label': `Select product ${product.name}` } }}
                       />

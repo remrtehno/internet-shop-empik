@@ -58,6 +58,19 @@ describe('ProductEditorPage', () => {
     expect(within(optional).queryByText(/Required for ACTIVE/)).not.toBeInTheDocument();
   });
 
+  it('shows the current server state when a cached product is opened again', async () => {
+    const { router } = await openExisting();
+    await router.navigate('/products');
+    await screen.findByRole('heading', { name: 'Products' });
+
+    // Changed in the meantime by a bulk job or another user, without this client's cache knowing.
+    api.get('/api/products/15', { ...existingProduct, name: 'Sherlock Holmes (bulk updated)', version: existingProduct.version + 1 });
+    await router.navigate('/products/15');
+
+    expect(await screen.findByRole('heading', { name: 'Sherlock Holmes (bulk updated)' })).toBeInTheDocument();
+    expect(api.requestsTo('GET', '/api/products/15')).toHaveLength(2);
+  });
+
   it('treats boolean false, true and unset as distinct values', async () => {
     const { user } = await openExisting();
     const hardcover = screen.getByRole('group', { name: 'Hardcover' });

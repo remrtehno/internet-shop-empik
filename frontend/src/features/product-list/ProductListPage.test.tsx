@@ -122,6 +122,28 @@ describe('ProductListPage selection', () => {
     expect(screen.getByText('No products selected')).toBeInTheDocument();
   });
 
+  it('disables selection while the previous page is shown as a placeholder for the next one', async () => {
+    let releaseNextPage = () => {};
+    api.get('/api/products', ({ url }) => {
+      const page = Number(url.searchParams.get('page') ?? 0);
+      const body = productPage(25, 120, page, 25);
+      if (page === 0) return { body };
+      return new Promise((resolve) => {
+        releaseNextPage = () => resolve({ body });
+      });
+    });
+    const { user } = renderApp('/products');
+    await screen.findByText('Product 1');
+
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Select product Product 1' })).toBeDisabled());
+    expect(screen.getByRole('checkbox', { name: 'Select all products on this page' })).toBeDisabled();
+
+    releaseNextPage();
+    await screen.findByText('Product 26');
+    expect(screen.getByRole('checkbox', { name: 'Select product Product 26' })).toBeEnabled();
+  });
+
   it('keeps explicit selections across pages of the same filter', async () => {
     const { user } = renderApp('/products');
     await screen.findByText('Product 1');
