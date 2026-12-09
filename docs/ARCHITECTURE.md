@@ -76,7 +76,7 @@ Key constraints (see `backend/src/main/resources/db/migration`):
   unique per dictionary → `Penguin`, `penguin`, ` Penguin ` collide in the database.
 * `product_attribute_value`: `CHECK (num_nonnulls(text_value, number_value,
   boolean_value, dictionary_value_id) = 1)` and blank text rejected by a CHECK.
-* `product.ean` unique, digits only (8–14 characters), stored as text.
+* `product.ean` unique, stored as text: 8, 12, 13 or 14 digits (EAN-8, UPC-A, EAN-13, GTIN-14) with a valid GS1 check digit.
 
 Cross-table rules (attribute applicability, value type vs attribute type, cardinality,
 dictionary membership, ACTIVE completeness) are enforced by the transactional
@@ -118,7 +118,7 @@ Base path `/api`. JSON everywhere. Timestamps are ISO-8601 UTC strings
   "code": "VALIDATION_FAILED",
   "errors": [
     { "field": "attributes", "attributeId": 3, "code": "REQUIRED_ATTRIBUTE_MISSING", "message": "Attribute 'Author' is required for ACTIVE products" },
-    { "field": "ean", "attributeId": null, "code": "INVALID_EAN", "message": "EAN must contain 8-14 digits with a valid check digit" }
+    { "field": "ean", "attributeId": null, "code": "INVALID_EAN", "message": "EAN must have 8, 12, 13 or 14 digits with a valid check digit" }
   ]
 }
 ```

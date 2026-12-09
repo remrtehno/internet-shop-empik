@@ -100,10 +100,11 @@ reuses them.
 
 * **EAN length**: the contract says "8–14 digits"; the backend `EanValidator` accepts only GTIN lengths 8, 12, 13
   and 14. The client check mirrors the backend.
-* `DICTIONARY_VALUE_ALREADY_EXISTS` from the database-constraint race path is returned without `existingValue`;
-  the dialog then tells the user to pick the value from search instead of failing silently.
-* Multivalued BOOLEAN attributes (if the generator ever produces them) are edited as a single value.
-* `existingValue` contains an extra `dictionaryId` field in the backend implementation; it is ignored.
+* `DICTIONARY_VALUE_ALREADY_EXISTS` always carries `existingValue` (`{id, value}`), including for concurrent creates
+  (`DictionaryService.create` uses `INSERT ... ON CONFLICT DO NOTHING` and then loads the existing row). The dialog
+  still handles a 409 without it defensively by asking the user to pick the value from search.
+* Multivalued BOOLEAN attributes are rejected by the schema (`ck_attribute_boolean_single_valued`); the boolean field
+  edits a single value.
 
 ## Verification status (at the time of writing)
 

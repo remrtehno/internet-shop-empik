@@ -28,19 +28,19 @@ Living checklist. Updated after every phase so work can resume without losing de
 ## Phases
 
 - [x] 0. Inspect environment, read spec, init git, architecture + plan docs
-- [ ] 1. Backend + frontend skeletons, Docker Compose, Postgres
-- [ ] 2. Flyway schema (all tables, constraints, indexes)
-- [ ] 3. Category hierarchy + inherited attributes
-- [ ] 4. Product domain + `ProductValidator` (unit tests)
-- [ ] 5. Product CRUD + optimistic locking (integration tests)
-- [ ] 6. Product list queries, filters, completeness, pagination
-- [ ] 7. Dictionary search + creation
-- [ ] 8. Frontend product list + URL state
-- [ ] 9. Frontend dynamic product editor
-- [ ] 10. Bulk job processing (backend)
-- [ ] 11. Frontend bulk update workflow
-- [ ] 12. Data generator (small/full profiles)
-- [ ] 13. Integration + frontend + Playwright tests
+- [x] 1. Backend + frontend skeletons, Docker Compose, Postgres
+- [x] 2. Flyway schema (all tables, constraints, indexes)
+- [x] 3. Category hierarchy + inherited attributes
+- [x] 4. Product domain + `ProductValidator` (unit tests)
+- [x] 5. Product CRUD + optimistic locking (integration tests)
+- [x] 6. Product list queries, filters, completeness, pagination
+- [x] 7. Dictionary search + creation
+- [x] 8. Frontend product list + URL state
+- [x] 9. Frontend dynamic product editor
+- [x] 10. Bulk job processing (backend)
+- [x] 11. Frontend bulk update workflow
+- [x] 12. Data generator (small/full profiles)
+- [x] 13. Integration + frontend + Playwright tests
 - [ ] 14. Full dataset performance verification (`docs/PERFORMANCE.md`)
 - [ ] 15. Documentation (README, GUIDE, AI_USAGE), final review
 
@@ -48,7 +48,7 @@ Living checklist. Updated after every phase so work can resume without losing de
 
 * Repository root is this workspace directory (the spec's `product-catalog/` folder name
   is illustrative).
-* EAN: 8–14 digits with a valid GS1 check digit (covers EAN-8, UPC-A, EAN-13, GTIN-14).
+* EAN: 8, 12, 13 or 14 digits (EAN-8, UPC-A, EAN-13, GTIN-14) with a valid GS1 check digit.
 * Blank text values in requests are ignored (treated as "not populated"); `null` list
   elements are rejected.
 * PUT is full replacement of the attribute state.
