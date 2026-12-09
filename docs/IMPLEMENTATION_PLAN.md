@@ -41,7 +41,7 @@ Living checklist. Updated after every phase so work can resume without losing de
 - [x] 11. Frontend bulk update workflow
 - [x] 12. Data generator (small/full profiles)
 - [x] 13. Integration + frontend + Playwright tests
-- [ ] 14. Full dataset performance verification (`docs/PERFORMANCE.md`)
+- [x] 14. Full dataset performance verification (`docs/PERFORMANCE.md`)
 - [ ] 15. Documentation (README, GUIDE, AI_USAGE), final review
 
 ## Assumptions
