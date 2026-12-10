@@ -139,10 +139,19 @@ npm run build      # strict type check + production bundle
 ### Tests
 
 ```bash
-cd backend && ./mvnw test        # 86 tests: unit (incl. Mockito) + integration against PostgreSQL in Testcontainers (Docker needed)
+cd backend && ./mvnw test        # 116 tests: 39 unit + 27 controller (@WebMvcTest) + 50 integration (PostgreSQL Testcontainers)
 cd frontend && npm test          # 30 Vitest component/unit tests
 cd frontend && npx playwright install chromium && npm run test:e2e   # 6 end-to-end scenarios
 ```
+
+All backend test categories (unit, controller, and integration) run via `./mvnw test` (and `./mvnw verify`).
+
+| Layer | Scope & Covered Scenarios |
+|---|---|
+| **Backend unit** (39 tests) | Domain rules without Spring/DB: `ProductValidatorTest` (ACTIVE invariant, required attributes, cardinality, `false`/`0`/blank handling), `EanValidatorTest`, `AttributeValueParserTest`, `EffectiveAttributesTest` (category inheritance & required precedence), `BulkBatchProcessorTest` (batch rollback & item-by-item fallback with Mockito). |
+| **Backend controller** (27 tests) | `@WebMvcTest` + `MockMvc` HTTP slice tests for all 5 REST controllers (`ProductControllerTest`, `CategoryControllerTest`, `AttributeControllerTest`, `DictionaryControllerTest`, `BulkJobControllerTest`) plus `GlobalExceptionHandlerTest`: status codes, query/path binding, JSON serialization/deserialization, filter/sort/paging validation, 404/409/422/500 RFC 9457 `ProblemDetail` mapping. |
+| **Backend integration** (50 tests) | `@SpringBootTest` + `MockMvc` against real PostgreSQL via Testcontainers: `ProductApiIntegrationTest` (CRUD, ACTIVE invariant, category changes, transaction rollback & DB state checks), `ProductListIntegrationTest` (recursive category filter, search, dictionary filter, deterministic sort/pagination, completeness), `ProductConcurrencyIntegrationTest` (real concurrent writers, optimistic locking, attribute-only version bumps, lock ordering), `CategoryInheritanceIntegrationTest`, `AttributeIntegrationTest`, `DictionaryIntegrationTest` (case/whitespace uniqueness, 12-thread concurrent creation, autocomplete ranking), `BulkJobIntegrationTest` (IDS/FILTER snapshots, partial failures, conflicts, concurrent manual vs bulk writes, counter/DB consistency, restart resume), `DataGeneratorIntegrationTest`. |
+| **Frontend** (30 + 6 tests) | Vitest + React Testing Library (URL filter state, dynamic form fields, dictionary search/creation, validation errors, conflict dialog, bulk selection/polling) + Playwright E2E against the running stack. |
 
 The Playwright suite runs against `E2E_BASE_URL` (default `http://localhost:3080`, i.e. the Compose stack) and
 creates its own uniquely named products, so it works with generated data.
@@ -160,9 +169,10 @@ Performance scripts: `scripts/perf/explain.sql`, `scripts/perf/measure-api.sh`, 
 
 ## Architecture
 
-### Modular monolith
+### Single Spring Boot application (package-by-feature)
 
-One Spring Boot application, one PostgreSQL database, one React SPA. No broker, cache or search engine.
+One Spring Boot application (single Maven module), one PostgreSQL database, one React SPA. No broker, cache, search
+engine, or multi-module build ceremony.
 
 ```mermaid
 flowchart LR
@@ -175,9 +185,14 @@ flowchart LR
   end
 ```
 
-### Backend module boundaries
+### Backend package organization
 
-Package-by-feature under `com.catalog` (`backend/src/main/java/com/catalog`):
+Logical package-by-feature layout under `com.catalog` (`backend/src/main/java/com/catalog`). Rather than introducing
+separate Maven modules, ports/adapters, or single-implementation service interfaces, each feature keeps its
+controller, service, DTOs, and repository together in a flat package (only `product`, the largest feature, uses
+sub-packages to keep pure domain validation free of persistence/web dependencies). This is deliberately **not** a
+formally enforced modular monolith (no Spring Modulith / JPMS boundaries), because a single cohesive application is
+simpler to navigate, test, and maintain for this scope.
 
 | Package | Responsibility |
 |---|---|
@@ -323,11 +338,13 @@ flowchart TD
 
 Each decision has a record in [`docs/decisions`](docs/decisions/) with more detail.
 
-**Modular monolith vs microservices** ([ADR-001](docs/decisions/ADR-001-modular-monolith.md)).
+**Single Spring Boot application (package-by-feature) vs multi-module / microservices** ([ADR-001](docs/decisions/ADR-001-modular-monolith.md)).
 *Context*: one small team, one data model with invariants spanning categories, attributes, dictionaries and products.
-*Choice*: one Spring Boot application with feature packages. *Reasoning*: the ACTIVE invariant is enforced in one
-database transaction; one deployable. *Trade-offs*: modules share a schema; the bulk worker shares the web process.
-*Alternative preferable when*: independent teams need separate releases or parts need different scaling.
+*Choice*: one Spring Boot application in a single Maven module with package-by-feature organization and no artificial
+module enforcement or single-implementation interfaces. *Reasoning*: the ACTIVE invariant is enforced in one database
+transaction; one deployable keeps setup and testing straightforward. *Trade-offs*: feature packages share a schema
+and JVM; the bulk worker shares the web process. *Alternative preferable when*: independent teams need enforced module
+contracts, separate releases, or independent scaling.
 
 **PostgreSQL vs document storage** ([ADR-002](docs/decisions/ADR-002-typed-eav-in-postgresql.md)).
 *Context*: runtime-defined attributes, references to dictionaries, transactional invariants. *Choice*: PostgreSQL.

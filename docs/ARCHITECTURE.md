@@ -6,9 +6,9 @@ and the frontend. Decision records live in [`docs/decisions`](decisions/).
 
 ## 1. High-level shape
 
-A **modular monolith**: one Spring Boot application, one PostgreSQL database, one
-React single-page application served by nginx. No message brokers, caches or search
-engines.
+A **single Spring Boot application** (single Maven module) organized by feature packages,
+one PostgreSQL database, one React single-page application served by nginx. No message
+brokers, caches, search engines, or multi-module build ceremony.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
   be -->|bounded worker thread| be
 ```
 
-### Backend modules (package-by-feature under `com.catalog`)
+### Backend package organization (package-by-feature under `com.catalog`)
 
 | Package | Responsibility |
 |---|---|
