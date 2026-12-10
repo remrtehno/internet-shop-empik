@@ -271,6 +271,63 @@ class BulkJobIntegrationTest extends IntegrationTest {
                 .isZero();
     }
 
+    @Test
+    void filterSnapshotIncludesSubcategoriesExcludesLaterProductsAndKeepsCountersConsistent() throws Exception {
+        long subBooks = catalog.category("Sub books " + catalog.unique(), books);
+        long parentBook = book("Match Alpha", ProductStatus.ACTIVE);
+        long childBook = commands.create(new ProductRequest("Match Beta", catalog.ean(), subBooks,
+                ProductStatus.ACTIVE, null, List.of(
+                        new AttributeValuesRequest(title, List.of("Match Beta")),
+                        new AttributeValuesRequest(publisher, List.of(penguin))))).id();
+        long nonMatchingDraft = book("Match Gamma", ProductStatus.DRAFT);
+
+        BulkJobResponse job = createJob(Map.of("mode", "FILTER", "filters",
+                        Map.of("search", "Match", "categoryId", books, "status", "ACTIVE")),
+                publisher, List.of(harper));
+        assertThat(job.totalCount()).isEqualTo(2);
+
+        // Product created AFTER the snapshot matches the same filter but must not be touched by the job.
+        long createdAfterSnapshot = book("Match Latecomer", ProductStatus.ACTIVE);
+
+        // Modify childBook after snapshot so the job experiences a conflict alongside a successful update.
+        commands.update(childBook, new ProductRequest("Match Beta edited", ean(childBook), subBooks,
+                ProductStatus.ACTIVE, 0L, List.of(
+                        new AttributeValuesRequest(title, List.of("Match Beta edited")),
+                        new AttributeValuesRequest(publisher, List.of(penguin)))));
+
+        runner.runPendingJobs();
+
+        BulkJobResponse done = jobRepository.findById(job.id()).orElseThrow();
+        assertThat(done.status()).isEqualTo("COMPLETED");
+        assertThat(done.processedCount()).isEqualTo(done.totalCount()).isEqualTo(2);
+        assertThat(done.updatedCount() + done.skippedCount() + done.failedCount() + done.conflictCount())
+                .isEqualTo(done.processedCount());
+        assertThat(done.updatedCount()).isEqualTo(1);
+        assertThat(done.conflictCount()).isEqualTo(1);
+
+        // Verify DB item counts match job counters and HTTP item outcome filters return exact slices.
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM bulk_job_item WHERE job_id = ? AND status = 'UPDATED'", Long.class, job.id()))
+                .isEqualTo(done.updatedCount());
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM bulk_job_item WHERE job_id = ? AND status = 'CONFLICT'", Long.class, job.id()))
+                .isEqualTo(done.conflictCount());
+
+        mvc.perform(get("/api/bulk-jobs/{id}/items?outcome=UPDATED", job.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].productId").value(parentBook));
+        mvc.perform(get("/api/bulk-jobs/{id}/items?outcome=CONFLICT", job.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].productId").value(childBook));
+
+        assertThat(dictionaryValues(parentBook, publisher)).containsExactly(harper);
+        assertThat(dictionaryValues(createdAfterSnapshot, publisher)).containsExactly(penguin);
+        assertThat(version(createdAfterSnapshot)).isZero();
+        assertThat(version(nonMatchingDraft)).isZero();
+    }
+
     private long book(String name, ProductStatus status) {
         return commands.create(request(name, catalog.ean(), status, null, penguin, List.of())).id();
     }

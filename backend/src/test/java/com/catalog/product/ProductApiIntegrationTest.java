@@ -203,6 +203,44 @@ class ProductApiIntegrationTest extends IntegrationTest {
         assertThat(moved.get("attributes").findValues("attributeId")).extracting(JsonNode::asLong)
                 .containsExactlyInAnyOrder(author, publisher);
         assertThat(moved.get("completeness").get("total").asInt()).isEqualTo(1);
+
+        // Verify database state: category updated, version incremented, inapplicable attribute rows deleted.
+        assertThat(jdbc.queryForObject("SELECT category_id FROM product WHERE id = ?", Long.class, id))
+                .isEqualTo(novels);
+        assertThat(version(id)).isEqualTo(1);
+        assertThat(jdbc.queryForList(
+                "SELECT attribute_id FROM product_attribute_value WHERE product_id = ?", Long.class, id))
+                .containsExactlyInAnyOrder(author, publisher);
+    }
+
+    @Test
+    void failedUpdateRollsBackBothProductFieldsAndAttributeValuesInDatabase() throws Exception {
+        JsonNode existing = createProduct(productRequest("Existing", catalog.ean(), toys, "DRAFT", null, List.of()));
+        JsonNode target = createProduct(productRequest("Original Name", catalog.ean(), crime, "ACTIVE", null,
+                completeCrimeAttributes()));
+        long targetId = target.get("id").asLong();
+        String originalEan = target.get("ean").asText();
+
+        // Attempt update that changes name, EAN (to a duplicate), and attribute values.
+        putProduct(targetId, productRequest("Changed Name", existing.get("ean").asText(), crime, "ACTIVE", 0L,
+                List.of(attr(author, "Different Author"), attr(pages, 42), attr(hardcover, true))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EAN_ALREADY_EXISTS"));
+
+        // Verify full rollback in PostgreSQL: neither product columns nor attribute values changed.
+        Map<String, Object> row = jdbc.queryForMap(
+                "SELECT name, ean, category_id, status, version FROM product WHERE id = ?", targetId);
+        assertThat(row.get("name")).isEqualTo("Original Name");
+        assertThat(row.get("ean")).isEqualTo(originalEan);
+        assertThat(((Number) row.get("category_id")).longValue()).isEqualTo(crime);
+        assertThat(row.get("status")).isEqualTo("ACTIVE");
+        assertThat(((Number) row.get("version")).longValue()).isZero();
+        assertThat(jdbc.queryForList(
+                "SELECT text_value FROM product_attribute_value WHERE product_id = ? AND attribute_id = ?",
+                String.class, targetId, author)).containsExactly("Arthur Conan Doyle");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM product_attribute_value WHERE product_id = ?", Long.class, targetId))
+                .isEqualTo(4);
     }
 
     @Test
