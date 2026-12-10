@@ -1,6 +1,6 @@
 package com.catalog.support;
 
-import com.catalog.infrastructure.generator.CatalogDataGenerator;
+import com.catalog.generator.CatalogDataGenerator;
 
 /** Same query as {@code scripts/sql/verify-invariant.sql}: ACTIVE products missing an effective required attribute. */
 public final class InvariantSql {

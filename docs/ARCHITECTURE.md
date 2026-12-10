@@ -6,9 +6,9 @@ and the frontend. Decision records live in [`docs/decisions`](decisions/).
 
 ## 1. High-level shape
 
-A **single Spring Boot application** (single Maven module) organized by feature packages,
-one PostgreSQL database, one React single-page application served by nginx. No message
-brokers, caches, search engines, or multi-module build ceremony.
+A **single Spring Boot application** (single Maven module) organized in traditional
+layered packages, one PostgreSQL database, one React single-page application served by
+nginx. No message brokers, caches, search engines, or multi-module build ceremony.
 
 ```mermaid
 flowchart LR
@@ -18,21 +18,22 @@ flowchart LR
   be -->|bounded worker thread| be
 ```
 
-### Backend package organization (package-by-feature under `com.catalog`)
+### Backend package organization (layered under `com.catalog`)
 
 | Package | Responsibility |
 |---|---|
-| `category` | Category tree reads (adjacency list + recursive CTEs), effective (inherited) attribute resolution. |
-| `attribute` | Attribute definitions (TEXT / NUMBER / BOOLEAN / DICTIONARY, multivalued). |
-| `dictionary` | Dictionaries and values: paginated search, resolution by ids, concurrent-safe creation. |
-| `product` | Product write model (JPA + `@Version`), `ProductValidator` (core invariant), list/read queries (JdbcTemplate), shared product filter SQL. |
-| `bulk` | Asynchronous database-backed bulk attribute updates (`bulk_job`, `bulk_job_item`), bounded worker. |
-| `common` | Error model (ProblemDetail + error codes), pagination primitives, small shared utilities. |
-| `infrastructure` | Data generator (`infrastructure.generator`), clock and scheduling configuration. |
+| `controller` | REST controllers (`ProductController`, `CategoryController`, `AttributeController`, `DictionaryController`, `BulkJobController`). |
+| `service` | Transactional services, domain validators (`ProductValidator`, `EanValidator`, `AttributeValueParser`), assemblers, and asynchronous bulk job processing (`BulkJobService`, `BulkJobRunner`, `BulkJobWorker`, `BulkBatchProcessor`). |
+| `repository` | JPA and JDBC repositories (`ProductRepository`, `ProductListRepository`, `ProductValueJdbcRepository`, `CategoryRepository`, `AttributeRepository`, `DictionaryValueRepository`, `BulkJobRepository`) and shared `ProductFilterSql`. |
+| `model` | JPA entities (`ProductEntity`, `ProductAttributeValueEntity`), domain models, enums, value objects, and query criteria (`EffectiveAttributes`, `AttributeValue`, `Completeness`, `ProductFilter`, `ProductSort`, `PageParams`, `BulkItemOutcome`). |
+| `dto` | Request and response payloads (`ProductRequest`, `ProductDetailsResponse`, `ProductListItem`, `CategoryResponse`, `AttributeResponse`, `DictionaryValuePage`, `BulkJobRequest`, `BulkJobResponse`, `PageResponse`). |
+| `exception` | Error model (`ApiException`, `FieldViolation`, `ViolationCodes`) and `GlobalExceptionHandler` (RFC 9457 `ProblemDetail`). |
+| `config` | Clock and scheduling configuration (`ClockConfig`, `SchedulingConfig`). |
+| `generator` | Reproducible data generator (`CatalogDataGenerator`, `DataGeneratorRunner`, `DatasetProfile`, `GeneratorProperties`). |
 
-Dependency direction: `product` → `category`, `attribute`, `dictionary`; `bulk` →
-`product` (validator, filter SQL, write repository). `common` is used by all modules and
-depends on none.
+Dependency direction: `controller` → `service` → `repository` → `model`; `dto` and
+`exception` are shared across web and service layers. `CatalogBackendApplication` lives
+at the root `com.catalog` package for automatic component, entity, and repository scanning.
 
 ### Read/write separation (without CQRS)
 

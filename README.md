@@ -169,7 +169,7 @@ Performance scripts: `scripts/perf/explain.sql`, `scripts/perf/measure-api.sh`, 
 
 ## Architecture
 
-### Single Spring Boot application (package-by-feature)
+### Single Spring Boot application (layered packages)
 
 One Spring Boot application (single Maven module), one PostgreSQL database, one React SPA. No broker, cache, search
 engine, or multi-module build ceremony.
@@ -187,27 +187,24 @@ flowchart LR
 
 ### Backend package organization
 
-Logical package-by-feature layout under `com.catalog` (`backend/src/main/java/com/catalog`). Rather than introducing
-separate Maven modules, ports/adapters, or single-implementation service interfaces, each feature keeps its
-controller, service, DTOs, and repository together in a flat package (only `product`, the largest feature, uses
-sub-packages to keep pure domain validation free of persistence/web dependencies). This is deliberately **not** a
-formally enforced modular monolith (no Spring Modulith / JPMS boundaries), because a single cohesive application is
-simpler to navigate, test, and maintain for this scope.
+Traditional layered Spring Boot layout under `com.catalog` (`backend/src/main/java/com/catalog`), with
+`CatalogBackendApplication` at the root package so component scanning, JPA entity scanning, and repository
+registration work automatically. Rather than introducing separate Maven modules, ports/adapters, or
+single-implementation service interfaces, classes are organized by architectural layer:
 
 | Package | Responsibility |
 |---|---|
-| `category` | Category tree and paths (recursive CTEs), effective inherited attributes (`EffectiveAttributes`). |
-| `attribute` | Attribute definitions. |
-| `dictionary` | Value search, id resolution, concurrency-safe creation. |
-| `product.domain` | Domain rules without persistence or web dependencies (`ProductValidator` is a Spring bean): `ProductValidator` (core invariant), `AttributeValue` (typed values), `AttributeValueParser`, `EanValidator`, `Completeness`. |
-| `product.persistence` | `ProductEntity` (JPA, `@Version`), `ProductValueJdbcRepository` (locking and set-based value writes for bulk). |
-| `product.service` / `query` / `web` | `ProductCommandService` (transactional writes), list queries (`ProductListRepository`, `ProductFilterSql`, `ProductSort`), controllers. |
-| `bulk` | Jobs, snapshot, worker, batch processing, results. |
-| `common` | Error model (`ApiException`, `GlobalExceptionHandler`, ProblemDetail), paging. |
-| `infrastructure` | Data generator, clock and scheduling configuration. |
+| `controller` | REST controllers (`ProductController`, `CategoryController`, `AttributeController`, `DictionaryController`, `BulkJobController`). |
+| `service` | Application services, domain validators, assemblers, and bulk processing (`ProductCommandService`, `ProductQueryService`, `ProductValidator`, `CategoryService`, `DictionaryService`, `BulkJobService`, `BulkJobRunner`, `BulkJobWorker`, `BulkBatchProcessor`). |
+| `repository` | JPA and JDBC repositories plus shared filter SQL (`ProductRepository`, `ProductListRepository`, `ProductValueJdbcRepository`, `ProductFilterSql`, `CategoryRepository`, `AttributeRepository`, `DictionaryValueRepository`, `BulkJobRepository`). |
+| `model` | JPA entities (`ProductEntity`, `ProductAttributeValueEntity`), domain models, enums, value objects, and query criteria (`EffectiveAttributes`, `AttributeValue`, `Completeness`, `ProductFilter`, `ProductSort`, `PageParams`, `BulkItemOutcome`). |
+| `dto` | HTTP request and response DTOs (`ProductRequest`, `ProductDetailsResponse`, `ProductListItem`, `CategoryResponse`, `AttributeResponse`, `DictionaryValuePage`, `BulkJobRequest`, `BulkJobResponse`, `PageResponse`). |
+| `exception` | Error model and RFC 9457 `ProblemDetail` mapping (`ApiException`, `FieldViolation`, `ViolationCodes`, `GlobalExceptionHandler`). |
+| `config` | Spring configuration (`ClockConfig`, `SchedulingConfig`). |
+| `generator` | Reproducible catalog data generator (`CatalogDataGenerator`, `DataGeneratorRunner`, `DatasetProfile`, `GeneratorProperties`). |
 
-`bulk` depends on `product`, `product` depends on `category`, `attribute` and `dictionary`; `common` depends on
-nothing.
+Dependencies flow downward through the layers: `controller` → `service` → `repository` → `model`; `dto` and
+`exception` are shared across web and service boundaries.
 
 ### Frontend architecture
 
@@ -338,13 +335,14 @@ flowchart TD
 
 Each decision has a record in [`docs/decisions`](docs/decisions/) with more detail.
 
-**Single Spring Boot application (package-by-feature) vs multi-module / microservices** ([ADR-001](docs/decisions/ADR-001-modular-monolith.md)).
+**Single Spring Boot application (layered packages) vs multi-module / microservices** ([ADR-001](docs/decisions/ADR-001-modular-monolith.md)).
 *Context*: one small team, one data model with invariants spanning categories, attributes, dictionaries and products.
-*Choice*: one Spring Boot application in a single Maven module with package-by-feature organization and no artificial
-module enforcement or single-implementation interfaces. *Reasoning*: the ACTIVE invariant is enforced in one database
-transaction; one deployable keeps setup and testing straightforward. *Trade-offs*: feature packages share a schema
-and JVM; the bulk worker shares the web process. *Alternative preferable when*: independent teams need enforced module
-contracts, separate releases, or independent scaling.
+*Choice*: one Spring Boot application in a single Maven module with traditional layered packages (`controller`,
+`service`, `repository`, `model`, `dto`, `exception`, `config`, `generator`) and no artificial module enforcement or
+single-implementation interfaces. *Reasoning*: the ACTIVE invariant is enforced in one database transaction; one
+deployable and idiomatic Spring Boot layers keep setup, navigation, and testing straightforward. *Trade-offs*:
+domain areas share a schema and JVM; the bulk worker shares the web process. *Alternative preferable when*:
+independent teams need enforced module contracts, separate releases, or independent scaling.
 
 **PostgreSQL vs document storage** ([ADR-002](docs/decisions/ADR-002-typed-eav-in-postgresql.md)).
 *Context*: runtime-defined attributes, references to dictionaries, transactional invariants. *Choice*: PostgreSQL.

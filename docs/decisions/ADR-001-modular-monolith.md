@@ -1,4 +1,4 @@
-# ADR-001: Single Spring Boot application with package-by-feature organization
+# ADR-001: Single Spring Boot application with layered package organization
 
 Status: accepted
 
@@ -10,12 +10,13 @@ category's inherited attributes and the dictionaries in the same transaction.
 
 ## Decision
 
-One Spring Boot application in a single Maven module with logical feature packages under `com.catalog`: `category`,
-`attribute`, `dictionary`, `product` (`domain`, `persistence`, `service`, `query`, `web`), `bulk`, `common`,
-`infrastructure`. One PostgreSQL database. The React SPA is a separate build served by nginx. Dependencies point one
-way: `bulk` → `product` → `category` / `attribute` / `dictionary`; `common` depends on nothing.
+One Spring Boot application in a single Maven module with traditional layered packages under `com.catalog`:
+`controller`, `service`, `repository`, `model`, `dto`, `exception`, `config`, and `generator` (with
+`CatalogBackendApplication` at the root `com.catalog` package). One PostgreSQL database. The React SPA is a separate
+build served by nginx. Dependencies flow downward through the layers: `controller` → `service` → `repository` →
+`model`, with `dto` and `exception` shared across web and service boundaries.
 
-This is intentionally a straightforward package-by-feature layout rather than a multi-module Maven build, Spring
+This is intentionally a straightforward layered Spring Boot layout rather than a multi-module Maven build, Spring
 Modulith setup, or microservices architecture: there are no cross-module adapters, event buses, or
 single-implementation service interfaces.
 
@@ -26,13 +27,15 @@ single-implementation service interfaces.
   it would need sagas or duplicated read models.
 * One deployable and one Maven module keep build times fast, navigation simple, and local setup to
   `docker compose up --build`.
-* Package-by-feature keeps each feature's controller, service, DTOs and SQL together (and isolates `product.domain`
-  from persistence/web dependencies so validation rules are fast to unit-test).
+* Idiomatic layered packages (`controller`, `service`, `repository`, `model`, `dto`, `exception`, `config`,
+  `generator`) are immediately familiar to Spring Boot developers, keep the package hierarchy flat and shallow, and
+  keep pure domain validation (`ProductValidator`, `EanValidator`, `AttributeValueParser`, `EffectiveAttributes`)
+  decoupled from persistence and web dependencies so rules are fast to unit-test.
 
 ## Trade-offs
 
-* Feature packages share one database schema and JVM; boundaries are kept clean by convention and package visibility
-  (e.g., package-private `BulkBatchProcessor` and `BulkItemOutcome`), not by separate artifacts or module tooling.
+* Domain areas share one database schema and JVM; layering boundaries are kept clean by convention rather than
+  separate artifacts or module tooling.
 * The bulk worker runs inside the web process; a long job competes with requests for the same JVM and connection
   pool (bounded: one worker thread, one connection at a time).
 

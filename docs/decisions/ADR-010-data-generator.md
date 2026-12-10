@@ -10,7 +10,7 @@ start, and must never destroy data unless explicitly requested.
 
 ## Decision
 
-* `infrastructure.generator.CatalogDataGenerator`, started by `DataGeneratorRunner` (an `ApplicationRunner`) only when
+* `com.catalog.generator.CatalogDataGenerator`, started by `DataGeneratorRunner` (an `ApplicationRunner`) only when
   `catalog.generator.enabled=true`. Profiles `small` (5,000 products) and `full` (200,000 products, 500 categories,
   300 attributes, 50,000-value dictionary, about 3.9 million values).
 * Fixed seed (`catalog.generator.seed`) and fixed reference timestamp, so the same seed produces the same data
